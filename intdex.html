@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Black Hole & Christmas 3D - Gesture Studio</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #020308;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+    canvas#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+    #floatingWishes {
+      position: fixed; inset: 0; pointer-events: none; z-index: 8;
+      overflow: hidden; transition: opacity 0.4s ease;
+    }
+    #floatingWishes.hidden { opacity: 0; }
+    .float-wish {
+      position: absolute; left: 50%; top: 50%;
+      white-space: nowrap; padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; color: #fef3c7;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(253, 230, 138, 0.35);
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+      transform: translate(-50%, -50%); will-change: transform, opacity;
+    }
+    .float-wish.selected {
+      color: #fff; border-color: #fde047;
+      background: rgba(180, 83, 9, 0.7);
+      box-shadow: 0 0 22px rgba(253, 224, 71, 0.8);
+    }
+
+    .header {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      text-align: center; pointer-events: none; z-index: 12;
+    }
+    .header h1 {
+      font-size: clamp(17px, 3vw, 26px); letter-spacing: 0.22em; font-weight: 700;
+      color: #fde68a; text-shadow: 0 0 18px rgba(251, 146, 60, 0.85);
+    }
+    .header .subtitle { margin-top: 4px; font-size: 12px; color: rgba(255,255,255,0.8); }
+
+    .hud-left {
+      position: fixed; left: 16px; bottom: 16px; z-index: 20;
+      background: rgba(10, 14, 26, 0.68);
+      border: 1px solid rgba(253, 230, 138, 0.25);
+      backdrop-filter: blur(10px); border-radius: 14px;
+      padding: 12px 14px; font-size: 12px; line-height: 1.65; max-width: 265px;
+    }
+    .hud-left .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.22); color: #fcd34d;
+      font-weight: 600; margin-bottom: 6px; font-size: 11px;
+    }
+    .hud-left ul { list-style: none; }
+    .hud-left li { opacity: 0.72; transition: all 0.2s; }
+    .hud-left li.active { opacity: 1; color: #fde68a; font-weight: 600; transform: translateX(4px); }
+
+    .hud-top-right {
+      position: fixed; top: 16px; right: 16px; z-index: 20;
+      display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+    }
+    .btn {
+      background: rgba(15, 23, 42, 0.76);
+      border: 1px solid rgba(253, 230, 138, 0.35);
+      color: #fef3c7; padding: 8px 12px; border-radius: 10px;
+      font-size: 12px; cursor: pointer; backdrop-filter: blur(8px);
+    }
+    .btn:hover { background: rgba(245, 158, 11, 0.28); border-color: #fde68a; }
+    input[type="file"] { display: none; }
+
+    .cam-box {
+      position: fixed; right: 16px; bottom: 16px; z-index: 20;
+      width: 168px; height: 126px; border-radius: 12px; overflow: hidden;
+      border: 1.5px solid rgba(253, 230, 138, 0.45); background: #050814;
+    }
+    .cam-box video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0.75; }
+    .cam-box canvas#camOverlay { position: absolute; inset: 0; width: 100%; height: 100%; transform: scaleX(-1); pointer-events: none; }
+    .cam-status {
+      position: absolute; bottom: 4px; left: 6px; right: 6px;
+      font-size: 10px; text-align: center; background: rgba(0,0,0,0.65);
+      border-radius: 6px; padding: 2px 4px; color: #fde68a;
+    }
+
+    .card-overlay {
+      position: fixed; left: 50%; top: 50%;
+      transform: translate(-50%, -50%) scale(0.75);
+      opacity: 0; pointer-events: none; z-index: 16;
+      transition: all 0.5s cubic-bezier(0.22, 1, 0.36, 1); text-align: center;
+    }
+    .card-overlay.show { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+    .photo-frame {
+      width: min(325px, 78vw); padding: 12px; border-radius: 16px;
+      background: linear-gradient(135deg, #fde68a, #f59e0b, #fef3c7, #d97706);
+      box-shadow: 0 0 40px rgba(251, 191, 36, 0.6);
+    }
+    .photo-frame img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; display: block; }
+    .wish-text {
+      margin-top: 10px; padding: 10px 14px; border-radius: 10px;
+      background: rgba(10, 14, 26, 0.9); border: 1px solid rgba(253, 230, 138, 0.35);
+      color: #fef3c7; font-size: 13px; line-height: 1.5;
+    }
+    .wish-text strong { color: #fcd34d; display: block; margin-bottom: 3px; font-size: 15px; }
+    .card-nav { margin-top: 10px; display: flex; justify-content: center; gap: 10px; }
+
+    @media (max-width: 640px) {
+      .hud-left { display: none; }
+      .cam-box { width: 124px; height: 94px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="floatingWishes"></div>
+
+  <div class="header">
+    <h1>BLACK HOLE &amp; NOEL 3D</h1>
+    <div class="subtitle" id="modeLabel">5 ngón: Black Hole 3D + Lời chúc bay</div>
+  </div>
+
+  <div class="hud-left">
+    <div class="badge" id="gestureBadge">Chế độ 5: Black Hole 3D</div>
+    <ul id="gestureList">
+      <li data-mode="0">✊ 0 ngón / phím 0: Quay lại</li>
+      <li data-mode="1">☝️ 1 ngón / phím 1: Chọn lời chúc</li>
+      <li data-mode="2">✌️ 2 ngón / phím 2: Hộp quà 3D</li>
+      <li data-mode="3">🤟 3 ngón / phím 3: Cây thông Noel 3D</li>
+      <li data-mode="4">🖖 4 ngón / phím 4: Cầu hôn 3D</li>
+      <li data-mode="5" class="active">🖐️ 5 ngón / phím 5: Black Hole 3D</li>
+      <li>🙌 2 tay: Zoom &amp; xoay góc nhìn</li>
+    </ul>
+  </div>
+
+  <div class="hud-top-right">
+    <button class="btn" id="btnStartCam">Bật Camera Cử Chỉ</button>
+    <label class="btn" for="photoUpload">+ Thêm ảnh kỷ niệm</label>
+    <input type="file" id="photoUpload" accept="image/*" multiple />
+    <button class="btn" id="btnNextWish">Đổi lời chúc (1)</button>
+  </div>
+
+  <div class="card-overlay" id="cardOverlay">
+    <div class="photo-frame">
+      <img id="cardImg" src="" alt="Wish" />
+      <div class="wish-text">
+        <strong id="cardTitle">Giáng Sinh An Lành</strong>
+        <span id="cardMessage"></span>
+      </div>
+    </div>
+    <div class="card-nav">
+      <button class="btn" id="prevCard">◀ Trước</button>
+      <button class="btn" id="nextCard">Sau ▶</button>
+    </div>
+  </div>
+
+  <div class="cam-box">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="camOverlay"></canvas>
+    <div class="cam-status" id="camStatus">Chưa bật camera</div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+  <script>
+    // ====== 1. LỜI CHÚC & ẢNH ======
+    function makeWishSVG(title, emoji, c1, c2) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+        <rect width="800" height="600" fill="url(#g)"/>
+        <text x="400" y="290" font-size="180" text-anchor="middle" dominant-baseline="middle">${emoji}</text>
+        <text x="400" y="470" font-family="Segoe UI,sans-serif" font-size="40" font-weight="bold" fill="#fef3c7" text-anchor="middle">${title}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const cards = [
+      { short: '🌌 Giáng sinh vũ trụ', img: makeWishSVG('Giáng Sinh Ấm Áp', '🎄', '#0f2922', '#06121e'), title: 'Giáng Sinh An Lành ✨', msg: 'Chúc bạn mùa Noel ấm áp, rực rỡ như đĩa ánh sáng quanh hố đen!' },
+      { short: '💍 Mãi bên nhau', img: makeWishSVG('Lời Cầu Hôn', '💍', '#4c0519', '#111827'), title: 'Khoảnh Khắc Cầu Hôn 💍', msg: 'Chúc cho những khoảnh khắc yêu thương luôn trọn vẹn và bền lâu!' },
+      { short: '🎁 Quà bất ngờ', img: makeWishSVG('Hộp Quà Noel', '🎁', '#3b0f26', '#111827'), title: 'Quà Noel Đặc Biệt 🎁', msg: 'Mở quà ra là cả bầu trời may mắn và thành công!' },
+      { short: '🌟 Vượt vũ môn', img: makeWishSVG('Năm Mới Rực Rỡ', '🌟', '#2d1b07', '#0a0c16'), title: 'Tỏa Sáng Rực Rỡ 🌟', msg: 'Chúc bạn vững vàng, tự tin và bứt phá mạnh mẽ!' }
+    ];
+    let currentCardIdx = 0;
+
+    const cardOverlay = document.getElementById('cardOverlay');
+    const cardImg = document.getElementById('cardImg');
+    const cardTitle = document.getElementById('cardTitle');
+    const cardMessage = document.getElementById('cardMessage');
+    const floatingWishesEl = document.getElementById('floatingWishes');
+
+    const floatNodes = [];
+    function buildFloatingWishes() {
+      floatingWishesEl.innerHTML = '';
+      floatNodes.length = 0;
+      cards.forEach((c, idx) => {
+        const el = document.createElement('div');
+        el.className = 'float-wish' + (idx === currentCardIdx ? ' selected' : '');
+        el.textContent = c.short;
+        floatingWishesEl.appendChild(el);
+        floatNodes.push({ el, angle: (idx / cards.length) * Math.PI * 2, rx: 0.31 + (idx % 2) * 0.07, ry: 0.24 + ((idx + 1) % 2) * 0.07, speed: 0.003, phase: idx });
+      });
+    }
+    buildFloatingWishes();
+
+    function renderCard() {
+      const c = cards[currentCardIdx];
+      cardImg.src = c.img; cardTitle.textContent = c.title; cardMessage.textContent = c.msg;
+      floatNodes.forEach((n, i) => n.el.classList.toggle('selected', i === currentCardIdx));
+    }
+    renderCard();
+
+    document.getElementById('nextCard').onclick = () => { currentCardIdx = (currentCardIdx + 1) % cards.length; renderCard(); };
+    document.getElementById('prevCard').onclick = () => { currentCardIdx = (currentCardIdx - 1 + cards.length) % cards.length; renderCard(); };
+    document.getElementById('btnNextWish').onclick = () => { currentCardIdx = (currentCardIdx + 1) % cards.length; renderCard(); setMode(1); };
+
+    document.getElementById('photoUpload').addEventListener('change', (e) => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      files.forEach((f, i) => {
+        const r = new FileReader();
+        r.onload = (ev) => {
+          cards.unshift({ short: '📸 Ảnh của bạn', img: ev.target.result, title: 'Kỷ Niệm Của Bạn ✨', msg: 'Giáng sinh an lành & hạnh phúc!' });
+          if (i === files.length - 1) { currentCardIdx = 0; buildFloatingWishes(); renderCard(); setMode(1); }
+        };
+        r.readAsDataURL(f);
+      });
+    });
+
+    // ====== 2. THREE.JS HIGH-DPI ======
+    const canvas = document.getElementById('scene');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 2.2, 11.5);
+
+    const world = new THREE.Group();
+    scene.add(world);
+
+    // Ánh sáng cho mô hình 2 con người cầu hôn
+    scene.add(new THREE.AmbientLight(0xffedd5, 0.9));
+    const keyLight = new THREE.DirectionalLight(0xfde68a, 1.5);
+    keyLight.position.set(5, 8, 7);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0xf43f5e, 1.1);
+    rimLight.position.set(-6, 4, -5);
+    scene.add(rimLight);
+
+    function makeGlowTex(cInner, cMid) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, cInner); g.addColorStop(0.35, cMid); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+    const glowTex = makeGlowTex('rgba(255,255,255,1)', 'rgba(255,150,40,0.45)');
+
+    // --- NHÓM BLACK HOLE 3D (CHẾ ĐỘ 5) ---
+    const blackHoleGroup = new THREE.Group();
+    world.add(blackHoleGroup);
+
+    const bhCore = new THREE.Mesh(new THREE.SphereGeometry(2.05, 64, 64), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    blackHoleGroup.add(bhCore);
+
+    const lensRingMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+      fragmentShader: `
+        uniform float uTime; varying vec2 vUv;
+        void main(){
+          vec2 p = vUv - 0.5; float r = length(p)*2.0; float a = atan(p.y,p.x);
+          float swirl = 0.55 + 0.45*sin(a*6.0 - uTime*2.4 + r*9.0);
+          float mask = smoothstep(0.42,0.55,r)*(1.0 - smoothstep(0.56,0.98,r));
+          vec3 col = mix(vec3(1.0,0.35,0.05), vec3(1.0,0.94,0.75), 1.0-r);
+          gl_FragColor = vec4(col*1.65, mask*swirl*0.8);
+        }`,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+    const lensRing = new THREE.Mesh(new THREE.RingGeometry(2.3, 4.9, 128), lensRingMat);
+    blackHoleGroup.add(lensRing);
+
+    const diskCount = 9000;
+    const diskGeo = new THREE.BufferGeometry();
+    const diskPos = new Float32Array(diskCount * 3);
+    const diskCol = new Float32Array(diskCount * 3);
+    const diskData = new Float32Array(diskCount * 3);
+    const cHot = new THREE.Color(0xfff7d6), cMid = new THREE.Color(0xff8c1a), cOuter = new THREE.Color(0x8a1c08), tmpCol = new THREE.Color();
+    for (let i = 0; i < diskCount; i++) {
+      const i3 = i * 3, t = Math.pow(Math.random(), 1.3), r = 2.4 + t * 7.2, a = Math.random() * Math.PI * 2;
+      diskPos[i3] = Math.cos(a) * r; diskPos[i3+1] = (Math.random()-0.5)*(0.08+t*0.35); diskPos[i3+2] = Math.sin(a) * r;
+      diskData[i3] = r; diskData[i3+1] = a; diskData[i3+2] = 1.6/Math.sqrt(r);
+      if (t < 0.25) tmpCol.lerpColors(cHot, cMid, t/0.25); else tmpCol.lerpColors(cMid, cOuter, (t-0.25)/0.75);
+      diskCol[i3] = tmpCol.r; diskCol[i3+1] = tmpCol.g; diskCol[i3+2] = tmpCol.b;
+    }
+    diskGeo.setAttribute('position', new THREE.BufferAttribute(diskPos, 3));
+    diskGeo.setAttribute('color', new THREE.BufferAttribute(diskCol, 3));
+    const accretionDisk = new THREE.Points(diskGeo, new THREE.PointsMaterial({
+      size: 0.19, map: glowTex, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    accretionDisk.rotation.z = 0.18;
+    blackHoleGroup.add(accretionDisk);
+
+    // --- HẠT BIẾN HÌNH: CÂY THÔNG (3) & HỘP QUÀ (2) & THU GỌN (0) ---
+    const P_COUNT = 3400;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(P_COUNT * 3);
+    const pCol = new Float32Array(P_COUNT * 3);
+    const treePos = new Float32Array(P_COUNT * 3), treeCol = new Float32Array(P_COUNT * 3);
+    const giftPos = new Float32Array(P_COUNT * 3), giftCol = new Float32Array(P_COUNT * 3);
+    const idlePos = new Float32Array(P_COUNT * 3);
+    const colTmp = new THREE.Color();
+
+    for (let i = 0; i < P_COUNT; i++) {
+      const i3 = i * 3;
+      // Idle
+      const u = Math.random(), v = Math.random(), th = 2*Math.PI*u, ph = Math.acos(2*v-1), rI = 1.4+Math.random();
+      idlePos[i3] = rI*Math.sin(ph)*Math.cos(th); idlePos[i3+1] = rI*Math.cos(ph); idlePos[i3+2] = rI*Math.sin(ph)*Math.sin(th);
+
+      // Tree (chế độ 3)
+      if (i < 160) {
+        const sr = Math.random()*0.45, sa = Math.random()*Math.PI*2;
+        treePos[i3] = Math.cos(sa)*sr; treePos[i3+1] = 2.75+(Math.random()-0.5)*0.4; treePos[i3+2] = Math.sin(sa)*sr;
+        colTmp.setHex(0xfff3a3);
+      } else {
+        const h = Math.random(), y = 2.5 - h*4.5, maxR = h*2.25 + 0.08, ang = h*32 + (Math.random()-0.5)*0.8, rad = maxR*(0.6+Math.random()*0.4);
+        treePos[i3] = Math.cos(ang)*rad; treePos[i3+1] = y; treePos[i3+2] = Math.sin(ang)*rad;
+        const p = Math.random();
+        if (p < 0.16) colTmp.setHex(0xff3b3b); else if (p < 0.3) colTmp.setHex(0xfde047); else colTmp.setHex(0x22c55e);
+      }
+      treeCol[i3] = colTmp.r; treeCol[i3+1] = colTmp.g; treeCol[i3+2] = colTmp.b;
+
+      // Gift (chế độ 2)
+      const face = Math.floor(Math.random()*6), s = 1.35;
+      let gx=(Math.random()-0.5)*2*s, gy=(Math.random()-0.5)*2*s, gz=(Math.random()-0.5)*2*s;
+      if (face===0) gx=s; else if (face===1) gx=-s; else if (face===2) gy=s; else if (face===3) gy=-s; else if (face===4) gz=s; else gz=-s;
+      giftPos[i3]=gx; giftPos[i3+1]=gy; giftPos[i3+2]=gz;
+      const isRib = Math.abs(gx)<0.26 || Math.abs(gz)<0.26 || (gy>s-0.25 && (Math.abs(gx)<0.28 || Math.abs(gz)<0.28));
+      colTmp.setHex(isRib ? 0xfde047 : 0xdc2626);
+      giftCol[i3]=colTmp.r; giftCol[i3+1]=colTmp.g; giftCol[i3+2]=colTmp.b;
+
+      pPos[i3]=idlePos[i3]; pPos[i3+1]=idlePos[i3+1]; pPos[i3+2]=idlePos[i3+2];
+      pCol[i3]=1; pCol[i3+1]=0.85; pCol[i3+2]=0.4;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+    const morphPoints = new THREE.Points(pGeo, new THREE.PointsMaterial({
+      size: 0.16, map: glowTex, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    morphPoints.visible = false;
+    world.add(morphPoints);
+
+    // --- NHÓM 2 CON NGƯỜI CỬ ĐỘNG CẦU HÔN 3D (CHẾ ĐỘ 4) ---
+    const proposalGroup = new THREE.Group();
+    proposalGroup.visible = false;
+    world.add(proposalGroup);
+
+    const suitMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+    const dressMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 });
+
+    function makePerson(bodyMat, x, z, rotY) {
+      const g = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.15, 16), bodyMat);
+      torso.position.y = 1.25; g.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 20, 20), skinMat);
+      head.position.y = 2.08; g.add(head);
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.85, 12), bodyMat);
+      legL.position.set(-0.14, 0.42, 0); g.add(legL);
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.85, 12), bodyMat);
+      legR.position.set(0.14, 0.42, 0); g.add(legR);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.72, 12), bodyMat);
+      arm.position.set(0, 1.45, 0.38); arm.rotation.x = Math.PI / 2.4; g.add(arm);
+      g.position.set(x, -1.6, z); g.rotation.y = rotY;
+      return { g, arm, head, legL };
+    }
+
+    const proposer = makePerson(suitMat, -1.35, 0, Math.PI / 2);
+    const partner = makePerson(dressMat, 1.35, 0, -Math.PI / 2);
+    proposalGroup.add(proposer.g, partner.g);
+
+    // Chiếc nhẫn cầu hôn phát sáng ở giữa
+    const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 16, 32), goldMat);
+    ringMesh.position.set(0.15, 0.15, 0.25);
+    proposalGroup.add(ringMesh);
+
+    // Sao nền
+    const stars = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(
+        Float32Array.from({ length: 4500 }, () => (Math.random() - 0.5) * 90), 3
+      )),
+      new THREE.PointsMaterial({ size: 0.2, color: 0xffffff, transparent: true, opacity: 0.75 })
+    );
+    scene.add(stars);
+
+    // ====== 3. ĐIỀU KHIỂN CHẾ ĐỘ ======
+    let currentMode = 5;
+    const modeNames = {
+      0: '✊ 0 ngón: Quay trở lại',
+      1: '☝️ 1 ngón: Đang xem lời chúc',
+      2: '✌️ 2 ngón: Hộp quà 3D',
+      3: '🤟 3 ngón: Cây thông Noel 3D',
+      4: '🖖 4 ngón: 2 con người cầu hôn 3D',
+      5: '🖐️ 5 ngón: Black Hole 3D + Lời chúc bay'
+    };
+    const modeLabel = document.getElementById('modeLabel');
+    const gestureBadge = document.getElementById('gestureBadge');
+    const listItems = document.querySelectorAll('#gestureList li[data-mode]');
+
+    function setMode(m) {
+      if (m === 1 && currentMode === 1) { currentCardIdx = (currentCardIdx + 1) % cards.length; renderCard(); return; }
+      currentMode = m;
+      modeLabel.textContent = modeNames[m];
+      gestureBadge.textContent = modeNames[m];
+      listItems.forEach(li => li.classList.toggle('active', Number(li.dataset.mode) === m));
+
+      blackHoleGroup.visible = (m === 5 || m === 1);
+      morphPoints.visible = (m === 2 || m === 3 || m === 0);
+      proposalGroup.visible = (m === 4);
+      floatingWishesEl.classList.toggle('hidden', m !== 5);
+      cardOverlay.classList.toggle('show', m === 1);
+      if (m === 1) renderCard();
+    }
+
+    window.addEventListener('keydown', (e) => { if (['0','1','2','3','4','5'].includes(e.key)) setMode(Number(e.key)); });
+
+    let targetRotX = 0, targetRotY = 0, targetZoom = 11.5;
+    let dragging = false, px = 0, py = 0;
+    canvas.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; });
+    window.addEventListener('pointerup', () => dragging = false);
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      targetRotY += (e.clientX - px) * 0.008; targetRotX += (e.clientY - py) * 0.008;
+      px = e.clientX; py = e.clientY;
+    });
+    window.addEventListener('wheel', e => { targetZoom = Math.min(22, Math.max(4.5, targetZoom + e.deltaY * 0.008)); });
+
+    // ====== 4. ANIMATION LOOP ======
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      lensRingMat.uniforms.uTime.value += rawDt;
+      lensRing.lookAt(camera.position);
+
+      world.rotation.y += 0.004;
+      world.rotation.x += (targetRotX - world.rotation.x) * 0.08;
+      world.rotation.z += (targetRotY * 0.1 - world.rotation.z) * 0.06;
+      camera.position.z += (targetZoom - camera.position.z) * 0.08;
+
+      // Xoay đĩa bồi tụ Black Hole
+      const dp = diskGeo.attributes.position.array;
+      for (let i = 0; i < diskCount; i++) {
+        const i3 = i * 3, r = diskData[i3];
+        diskData[i3+1] += diskData[i3+2] * rawDt * 0.6;
+        const a = diskData[i3+1];
+        dp[i3] = Math.cos(a)*r; dp[i3+2] = Math.sin(a)*r;
+      }
+      diskGeo.attributes.position.needsUpdate = true;
+
+      // Morph hạt cho Cây thông (3), Hộp quà (2), Thu gọn (0)
+      if (morphPoints.visible) {
+        const pos = pGeo.attributes.position.array, col = pGeo.attributes.color.array;
+        const tPos = currentMode === 3 ? treePos : currentMode === 2 ? giftPos : idlePos;
+        const tCol = currentMode === 3 ? treeCol : currentMode === 2 ? giftCol : treeCol;
+        for (let i = 0; i < P_COUNT * 3; i++) {
+          pos[i] += (tPos[i] - pos[i]) * 0.07;
+          col[i] += (tCol[i] - col[i]) * 0.06;
+        }
+        pGeo.attributes.position.needsUpdate = true;
+        pGeo.attributes.color.needsUpdate = true;
+      }
+
+      // Cử động cầu hôn (4)
+      if (proposalGroup.visible) {
+        const t = clock.elapsedTime;
+        proposer.g.position.y = -1.6 - 0.25; // quỳ xuống
+        proposer.arm.rotation.x = Math.PI / 2.2 + Math.sin(t * 2.5) * 0.16;
+        partner.head.rotation.z = Math.sin(t * 2.0) * 0.14;
+        ringMesh.position.y = 0.25 + Math.sin(t * 3.0) * 0.18;
+        ringMesh.rotation.y += 0.04;
+      }
+
+      // Câu chúc bay quanh màn hình chính (5)
+      if (currentMode === 5) {
+        const w = window.innerWidth, h = window.innerHeight, t = clock.elapsedTime;
+        floatNodes.forEach(n => {
+          n.angle += n.speed;
+          const x = Math.cos(n.angle)*w*n.rx, y = Math.sin(n.angle)*h*n.ry + Math.sin(t+n.phase)*12;
+          n.el.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px))`;
+        });
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ====== 5. MEDIAPIPE HANDS ======
+    const videoEl = document.getElementById('video'), camOverlay = document.getElementById('camOverlay');
+    const camCtx = camOverlay.getContext('2d'), camStatus = document.getElementById('camStatus');
+    let stable = 0, lastF = 5;
+
+    function countFingers(lm) {
+      let c = Math.abs(lm[4].x - lm[2].x) > 0.07 ? 1 : 0;
+      const tips = [8,12,16,20], pips = [6,10,14,18];
+      for (let i = 0; i < 4; i++) if (lm[tips[i]].y < lm[pips[i]].y - 0.02) c++;
+      return Math.min(5, Math.max(0, c));
+    }
+
+    function onResults(res) {
+      camOverlay.width = videoEl.videoWidth || 320; camOverlay.height = videoEl.videoHeight || 240;
+      camCtx.clearRect(0, 0, camOverlay.width, camOverlay.height);
+      const handsList = res.multiHandLandmarks || [];
+      if (!handsList.length) { camStatus.textContent = 'Đưa tay vào khung hình'; return; }
+      handsList.forEach(lm => {
+        camCtx.fillStyle = '#fde047';
+        lm.forEach(p => { camCtx.beginPath(); camCtx.arc(p.x*camOverlay.width, p.y*camOverlay.height, 2.5, 0, Math.PI*2); camCtx.fill(); });
+      });
+
+      if (handsList.length === 2) {
+        const p1 = handsList[0][9], p2 = handsList[1][9];
+        const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+        targetZoom = Math.min(21, Math.max(4.8, 18 - dist * 16));
+        targetRotX = ((p1.y + p2.y)/2 - 0.5) * 2.2;
+        world.rotation.y += (0.5 - (p1.x + p2.x)/2) * 0.12;
+        camStatus.textContent = '2 tay: Zoom & Xoay';
+      } else {
+        const f = countFingers(handsList[0]);
+        if (f === lastF) { stable++; if (stable > 6 && f !== currentMode) setMode(f); }
+        else { lastF = f; stable = 0; }
+        camStatus.textContent = `Nhận diện: ${f} ngón`;
+      }
+    }
+
+    document.getElementById('btnStartCam').addEventListener('click', async function () {
+      camStatus.textContent = 'Đang bật camera...';
+      try {
+        const hands = new Hands({ locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+        hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.65, minTrackingConfidence: 0.65 });
+        hands.onResults(onResults);
+        const cam = new Camera(videoEl, { onFrame: async () => { await hands.send({ image: videoEl }); }, width: 320, height: 240 });
+        await cam.start();
+        this.style.display = 'none';
+        camStatus.textContent = 'Camera đã sẵn sàng!';
+      } catch (e) {
+        camStatus.textContent = 'Bị chặn cam! Dùng phím 0-5';
+        console.error(e);
+      }
+    });
+  </script>
+</body>
+</html>
